@@ -93,9 +93,9 @@ part(SOCK, "PinSocket_1x15_P2.54mm_Vertical", "J2", "NANO_R", 25.24, 11,
 # OLED: 왼쪽부터 GND VCC SCL SDA
 part(SOCK, "PinSocket_1x04_P2.54mm_Vertical", "J3", "OLED", 48, 8, 90,
      {"1": "GND", "2": "+5V", "3": "SCL", "4": "SDA"}, center=True)
-# AT-09: 왼쪽부터 STATE RXD TXD GND VCC EN
+# AT-09 (위로 눕혀 장착): 왼쪽부터 EN VCC GND TXD RXD STATE
 part(SOCK, "PinSocket_1x06_P2.54mm_Vertical", "J4", "AT-09", 70.5, 45, 90,
-     {"2": "BT_RXD", "3": "BT_TXD", "4": "GND", "5": "+5V"}, center=True)
+     {"2": "+5V", "3": "GND", "4": "BT_TXD", "5": "BT_RXD"}, center=True)
 R = "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
 part("Resistor_THT", R, "R1", "1k", 40, 40, pins={"1": "D3_TX", "2": "BT_RXD"}, center=True)
 part("Resistor_THT", R, "R2", "2k", 40, 46, pins={"1": "BT_RXD", "2": "GND"}, center=True)
@@ -117,7 +117,7 @@ for i, s in enumerate(("GND", "VCC", "SCL", "SDA")):
     text(s, 44.19 + i * 2.54, 11.4 + (i % 2) * 1.6, 0.8)
 rect(62.4, 8.5, 78.6, 43, pn.F_SilkS)
 text("AT-09", 70.5, 24, 1.5)
-for i, s in enumerate(("ST", "RX", "TX", "GND", "VCC", "EN")):
+for i, s in enumerate(("EN", "VCC", "GND", "TX", "RX", "ST")):
     text(s, 64.15 + i * 2.54, 48.2 + (i % 2) * 1.5, 0.8)
 text("NANO", 17.6, 28, 1.5)
 text("USB ^", 17.6, 8, 1.0)
@@ -129,7 +129,7 @@ text("100uF +", 56, 39.4, 0.9)
 for x, s in ((35, "FEED D4"), (53, "PLAY D5"), (71, "SLEEP D6")):
     text(s, x, 67.5, 1.0)
 text("BUZZ (opt)", 17, 66.5, 0.9)
-text("MyPet v1", 40, 3.2, 1.6)
+text("MyPet v1.1", 40, 3.2, 1.6)
 text("Idea by GodLights(TM)", 42, 51.6, 1.0)
 
 # ---- 배선: 격자 A* ----
