@@ -1,0 +1,33 @@
+name: Deploy web app to Cloudflare Pages
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/cloudflare.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID 시크릿을 먼저 등록하세요"
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create project (first run only)
+        run: |
+          if ! out=$(npx --yes wrangler@4 pages project create mypet --production-branch main 2>&1); then
+            echo "$out"
+            echo "$out" | grep -qi "already exists"
+          fi
+      - name: Deploy
+        run: npx --yes wrangler@4 pages deploy web --project-name mypet --branch main
