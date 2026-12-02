@@ -92,7 +92,8 @@ $('connect').onclick = async () => {
     $('status').textContent = '연결됨: ' + (device.name || '?');
     lastGauge = '';
     send('!X'); send(resting()); setFace(resting());
-    send('!T' + Math.max(0, Math.round((pet.end - Date.now()) / 1000)));
+    // 진행 중인 타이머가 있을 때만 보냄 (펫 단독 타이머를 끄지 않도록)
+    if (pet.end > Date.now()) send('!T' + Math.round((pet.end - Date.now()) / 1000));
     tick();
   } catch (e) { $('status').textContent = '연결 실패: ' + e.message; }
 };
