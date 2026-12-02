@@ -6,7 +6,11 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [Sources]
+    sources:
+      - Sources
+      - Bridge
+      - path: Stockfish
+        excludes: ["AUTHORS"]
     info:
       path: Info.plist
       properties:
@@ -22,5 +26,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.godlights.mypet
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "0.1.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Bridge/Bridge.h
+        CLANG_CXX_LANGUAGE_STANDARD: "c++14"
+        CLANG_CXX_LIBRARY: "libc++"
+        GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "NDEBUG=1", "IS_64BIT=1"]
+        GCC_OPTIMIZATION_LEVEL: "3"
+        USE_HEADERMAP: NO
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Stockfish", "$(SRCROOT)/Bridge"]
+        MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"

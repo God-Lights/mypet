@@ -3,27 +3,17 @@ import Security
 
 struct Reply {
     let mood: String
-    let oled: String
     let korean: String
 
-    /// "mood|english|korean"
+    /// "mood|korean"
     init(raw: String) {
         let first = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             .components(separatedBy: .newlines).first ?? ""
-        let parts = first.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+        let parts = first.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces) }
-        let ok = parts.count == 3 && ["h", "s", "n"].contains(parts[0])
+        let ok = parts.count == 2 && ["h", "s", "n"].contains(parts[0])
         mood = ok ? parts[0] : "n"
-        korean = ok ? parts[2] : raw
-        var text = Reply.ascii(ok ? parts[1] : raw)
-        if ["h", "s", "n"].contains(text) { text += "." }
-        oled = text.isEmpty ? "..." : text
-    }
-
-    /// OLED용: 출력 가능한 ASCII 21자
-    static func ascii(_ s: String) -> String {
-        let filtered = String(s.unicodeScalars.filter { $0.value >= 32 && $0.value < 127 }.map(Character.init))
-        return String(filtered.prefix(21)).trimmingCharacters(in: .whitespaces)
+        korean = ok ? parts[1] : raw
     }
 }
 
@@ -31,11 +21,10 @@ enum Claude {
     static let model = "claude-haiku-5-5"
     static let system = """
     You are Mong, a tiny, cheerful virtual pet living on a small OLED screen.
-    The user usually writes in Korean. Reply with exactly one line:
-    mood|english|korean
+    Reply with exactly one line:
+    mood|korean
     mood: h (happy), s (sleepy), n (normal)
-    english: ASCII only, at most 21 characters
-    korean: the same reply in short Korean
+    korean: a short Korean reply, at most 20 characters, no emoji
     """
 
     private struct Response: Decodable {

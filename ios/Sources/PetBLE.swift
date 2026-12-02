@@ -10,6 +10,13 @@ final class PetBLE: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeri
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var characteristic: CBCharacteristic?
+    // 한 줄 보내고 OK를 받은 뒤 다음 줄 전송
+    private var queue: [String] = []
+    private var inFlight: String?
+    private var retried = false
+    private var rx = ""
+    private var timeout: DispatchWorkItem?
+    var onConnect: (() -> Void)?
 
     override init() {
         super.init()
@@ -41,24 +48,71 @@ final class PetBLE: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeri
     func disconnect() {
         if let p = peripheral { central.cancelPeripheralConnection(p) }
         peripheral = nil
-        characteristic = nil
-        connected = false
+        reset()
         status = "연결 안 됨"
     }
 
-    func send(_ text: String) {
-        guard let p = peripheral, let c = characteristic,
-              let data = (text + "\n").data(using: .ascii) else { return }
+    func send(_ line: String) {
+        guard connected else { return }
+        queue.append(line)
+        pump()
+    }
+
+    private func pump() {
+        guard inFlight == nil, !queue.isEmpty else { return }
+        inFlight = queue.removeFirst()
+        retried = false
+        write()
+    }
+
+    private func write() {
+        guard let p = peripheral, let c = characteristic, let line = inFlight,
+              let data = (line + "\n").data(using: .ascii) else { return }
         for i in stride(from: 0, to: data.count, by: 20) {
             p.writeValue(data.subdata(in: i..<min(i + 20, data.count)), for: c, type: .withoutResponse)
+        }
+        timeout?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.finish(ok: false) }
+        timeout = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    private func finish(ok: Bool) {
+        guard inFlight != nil else { return }
+        timeout?.cancel()
+        if !ok && !retried {
+            retried = true
+            write()
+            return
+        }
+        inFlight = nil
+        pump()
+    }
+
+    private func reset() {
+        timeout?.cancel()
+        queue = []
+        inFlight = nil
+        rx = ""
+        characteristic = nil
+        connected = false
+    }
+
+    func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
+        guard p === peripheral, let data = c.value else { return }
+        rx += String(decoding: data, as: UTF8.self)
+        while let end = rx.firstIndex(where: { $0.isNewline }) {
+            let line = rx[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+            rx = String(rx[rx.index(after: end)...])
+            if line == "OK" { finish(ok: true) }
+            if line == "ER" { finish(ok: false) }
         }
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state != .poweredOn {
             peripheral = nil
-            characteristic = nil
-            connected = false
+            reset()
             status = "블루투스 사용 불가"
         }
     }
@@ -81,8 +135,7 @@ final class PetBLE: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeri
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         guard p === peripheral else { return }
         peripheral = nil
-        characteristic = nil
-        connected = false
+        reset()
         status = "연결 끊김"
     }
 
@@ -103,5 +156,6 @@ final class PetBLE: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeri
         p.setNotifyValue(true, for: c)
         connected = true
         status = "연결됨: \(p.name ?? "?")"
+        onConnect?()
     }
 }
