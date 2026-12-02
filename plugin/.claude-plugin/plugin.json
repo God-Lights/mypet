@@ -1,0 +1,8 @@
+{
+  "name": "mong",
+  "version": "0.1.0",
+  "description": "펫 비서 Mong: 할 일 맡기기, 브리핑(GitHub, Gmail, iCloud Mail, 캘린더), 쇼핑 도우미",
+  "author": { "name": "GodLights" },
+  "repository": "https://github.com/God-Lights/mypet",
+  "license": "GPL-3.0"
+}
