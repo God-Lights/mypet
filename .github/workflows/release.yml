@@ -1,0 +1,34 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project MyPet.xcodeproj -scheme MyPet -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/MyPet.app Payload/
+          zip -qry MyPet.ipa Payload
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.1.${{ github.run_number }}" MyPet.ipa \
+            --target "$GITHUB_SHA" --title "MyPet v0.1.${{ github.run_number }}" \
+            --notes "서명 없는 IPA (사이드로딩용). Sideloadly, AltStore, SideStore로 설치."
