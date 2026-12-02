@@ -5,6 +5,7 @@ Arduino Nano + OLED(SSD1315 추정) + AT-09 BLE 펫.
 - `ios/`: iPad/iPhone 앱 (SwiftUI, XcodeGen)
 - `firmware/mypet/`: Arduino 스케치 (U8g2 필요)
 - `linux/`: Python 테스트 앱 (`pip install bleak anthropic`)
+- `web/`: 웹앱 (Web Bluetooth, iPad 없이 Android/PC의 Chrome·Edge)
 
 ## 기능
 돌봄, 공부 타이머, 한글 말풍선, Claude 대화, Stockfish 체스.
