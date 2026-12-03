@@ -9,7 +9,7 @@ Arduino Nano + OLED(SSD1315 추정) + AT-09 BLE 펫.
   - 배포: Cloudflare Pages (`.github/workflows/cloudflare.yml`, 시크릿 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
 
 ## 기능
-돌봄, 공부 타이머, 한글 말풍선, Claude 대화, Stockfish 체스.
+밥·놀기·재우기, 공부 타이머, 한글 말풍선, Claude 대화, Stockfish 체스.
 앱 0.2를 쓰려면 `firmware/mypet`도 다시 업로드해야 함.
 
 ## 라이선스

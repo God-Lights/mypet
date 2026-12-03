@@ -4,9 +4,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONT = "/usr/share/fonts/opentype/unifont/unifont.otf"
 PHRASES = [
-    ("HELLO", "안녕!"), ("YUM", "냠냠 맛있어!"), ("FULL", "배불러!"), ("FUN", "신난다!"),
-    ("TIRED", "피곤해..."), ("NIGHT", "잘 자..."), ("WAKE", "잘 잤다!"), ("ZZZ", "쿨쿨..."),
-    ("HUNGRY", "배고파..."), ("BORED", "심심해, 놀자!"), ("STUDY", "같이 집중하자!"),
+    ("HELLO", "안녕!"), ("YUM", "냠냠 맛있어!"), ("FUN", "신난다!"),
+    ("NIGHT", "잘 자..."), ("WAKE", "잘 잤다!"), ("ZZZ", "쿨쿨..."),
+    ("STUDY", "같이 집중하자!"),
     ("DONE", "수고했어! 최고야"), ("STOP", "다음엔 끝까지!"), ("IDLE1", "오늘도 화이팅!"),
     ("IDLE2", "물 한 잔 어때?"), ("IDLE3", "나 여기 있어"),
 ]

@@ -33,5 +33,5 @@ targets:
         GCC_OPTIMIZATION_LEVEL: "3"
         USE_HEADERMAP: NO
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/Stockfish", "$(SRCROOT)/Bridge"]
-        MARKETING_VERSION: "0.2.0"
+        MARKETING_VERSION: "0.3.0"
         CURRENT_PROJECT_VERSION: "1"

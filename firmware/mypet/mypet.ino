@@ -5,7 +5,6 @@
 //   h / s / n        표정
 //   !Bii<hex 32>     말풍선 비트맵 조각 ii(00~15), 128x16 XBM
 //   !S               말풍선 표시
-//   !G f j e         상태 게이지 3개 (각 0~9, 붙여 씀)
 //   !T<초>           타이머 시작 (0이면 정지)
 //   !C<64글자>       체스판 (a8..h1, 대문자=백)
 //   !X               체스 종료
@@ -33,7 +32,7 @@ const uint8_t PIECES[6][8] PROGMEM = {
 
 char line[72], msg[22] = "", board[65] = "";
 uint8_t bitmap[256];
-byte len = 0, gauge[3] = {9, 9, 9};
+byte len = 0;
 bool blinking = false, dirty = true, chess = false, showBitmap = false, overflow = false;
 unsigned long nextBlink = 3000, msgUntil = 0, timerEnd = 0, lastSecond = 0;
 
@@ -87,8 +86,6 @@ void draw() {
       if (msg[0]) oled.drawStr(68, 62, msg);
     } else {
       face(64, 24, 72);
-      for (byte g = 0; g < 3; g++)                    // 포만감, 기분, 체력
-        oled.drawBox(2 + g * 6, 46 - gauge[g] * 4, 4, gauge[g] * 4 + 1);
       if (timerEnd) {
         long left = (long)(timerEnd - millis() + 999) / 1000;
         if (left < 0) left = 0;
@@ -109,26 +106,15 @@ void draw() {
 }
 
 // ---- 단독 동작 ----
-// 수치 0~1000
-struct Save { uint16_t magic; int16_t full, happy, energy; uint16_t studied; uint8_t asleep; };
-const uint16_t MAGIC = 0x4D50;
+struct Save { uint16_t magic; uint16_t studied; uint8_t asleep; };
+const uint16_t MAGIC = 0x4D51;
 const uint8_t BUTTONS[3] = {4, 5, 6};
 const uint16_t STUDY_SECONDS = 25 * 60;
-Save pet = {MAGIC, 800, 800, 800, 0, 0};
+Save pet = {MAGIC, 0, 0};
 bool down[3], held, studying = false;
-unsigned long changedAt[3], lastMinute = 0, nextTalk = 60000, moodUntil = 0, lastRx = 0;
-uint8_t minutesSinceSave = 0;
+unsigned long changedAt[3], nextTalk = 60000, moodUntil = 0, lastRx = 0;
 
-void syncGauges() {
-  gauge[0] = min(9, pet.full / 100);
-  gauge[1] = min(9, pet.happy / 100);
-  gauge[2] = min(9, pet.energy / 100);
-}
-
-Mood restingMood() {
-  if (pet.asleep) return SLEEP;
-  return (pet.full > 300 && pet.happy > 700 && pet.energy > 200) ? HAPPY : NORMAL;
-}
+Mood restingMood() { return pet.asleep ? SLEEP : NORMAL; }
 
 void say(Phrase p, Mood m) {
   memcpy_P(bitmap, PHRASES[p], sizeof(bitmap));
@@ -142,10 +128,7 @@ void say(Phrase p, Mood m) {
 
 void store() {
   EEPROM.put(0, pet);          // 바뀐 바이트만 기록됨
-  minutesSinceSave = 0;
 }
-
-void change(int16_t &v, int delta) { v = constrain(v + delta, 0, 1000); }
 
 void startStudy() {
   studying = true;
@@ -158,22 +141,10 @@ void press(byte b) {
   if (b == 2) {
     pet.asleep = !pet.asleep;
     say(pet.asleep ? P_NIGHT : P_WAKE, pet.asleep ? SLEEP : HAPPY);
+    store();
   } else if (pet.asleep) {
     say(P_ZZZ, SLEEP);
-  } else if (b == 0) {
-    if (pet.full >= 950) say(P_FULL, NORMAL);
-    else { change(pet.full, 250); say(P_YUM, HAPPY); }
-  } else {
-    if (pet.energy < 150) say(P_TIRED, SLEEP);
-    else {
-      change(pet.happy, 200);
-      change(pet.energy, -120);
-      change(pet.full, -50);
-      say(P_FUN, HAPPY);
-    }
-  }
-  syncGauges();
-  store();
+  } else say(b == 0 ? P_YUM : P_FUN, HAPPY);
 }
 
 void longPress() {
@@ -203,15 +174,6 @@ void readButtons(unsigned long now) {
 }
 
 void live(unsigned long now) {
-  if (now - lastMinute >= 60000UL) {
-    lastMinute += 60000UL;
-    change(pet.full, -2);
-    change(pet.happy, pet.full < 300 ? -2 : -1);
-    change(pet.energy, pet.asleep ? 5 : -1);
-    syncGauges();
-    dirty = true;
-    if (++minutesSinceSave >= 10) store();
-  }
   if (moodUntil && (long)(now - moodUntil) >= 0) {
     moodUntil = 0;
     mood = restingMood();
@@ -223,10 +185,7 @@ void live(unsigned long now) {
     // 앱이 최근 10분 안에 보냈으면 조용히 (말풍선 전송과 겹치지 않게)
     bool appActive = lastRx && now - lastRx < 600000UL;
     if (!pet.asleep && !timerEnd && !chess && !appActive) {
-      if (pet.full < 300) say(P_HUNGRY, NORMAL);
-      else if (pet.energy < 150) say(P_TIRED, SLEEP);
-      else if (pet.happy < 300) say(P_BORED, NORMAL);
-      else say((Phrase)(P_IDLE1 + random(3)), restingMood());
+      say((Phrase)(P_IDLE1 + random(3)), restingMood());
     }
   }
 }
@@ -257,14 +216,8 @@ bool command(char *s) {
       msg[0] = 0;
       msgUntil = millis() + 6000;
       break;
-    case 'G':
-      if (n != 5) return false;
-      // 앱이 연결돼 있으면 앱의 수치를 따름
-      for (byte g = 0; g < 3; g++) gauge[g] = constrain(s[2 + g] - '0', 0, 9);
-      pet.full = gauge[0] * 100 + 50;
-      pet.happy = gauge[1] * 100 + 50;
-      pet.energy = gauge[2] * 100 + 50;
-      break;
+    case 'G':          // 구버전 앱의 수치 명령은 무시
+      return true;
     case 'T': {
       long sec = atol(s + 2);
       timerEnd = sec > 0 ? millis() + sec * 1000UL : 0;
@@ -308,7 +261,6 @@ void setup() {
   Save saved;
   EEPROM.get(0, saved);
   if (saved.magic == MAGIC) pet = saved;
-  syncGauges();
   randomSeed(analogRead(A0));
   say(P_HELLO, restingMood());
   ble.begin(9600);
@@ -348,8 +300,6 @@ void loop() {
       if (studying) {
         studying = false;
         pet.studied += STUDY_SECONDS / 60;
-        change(pet.happy, 150);
-        syncGauges();
         store();
         say(P_DONE, HAPPY);
       } else { mood = HAPPY; dirty = true; }

@@ -10,10 +10,6 @@ final class PetModel: ObservableObject {
     @Published var bubble = "안녕!"
     @Published var apiKey = KeyStore.load()
     @Published var busy = false
-    // 돌봄 수치 0...100
-    @Published var fullness: Double
-    @Published var happiness: Double
-    @Published var energy: Double
     @Published var sleeping: Bool
     // 공부 타이머
     @Published var timerEnd: Date?
@@ -22,61 +18,35 @@ final class PetModel: ObservableObject {
     private var history: [[String: String]] = []
     private let speech = AVSpeechSynthesizer()
     private let store = UserDefaults.standard
-    private var lastUpdate: Date
     private var timerMinutes: Int
     private var bubbleTask: Task<Void, Never>?
-    private var lastGauge = ""
     var inChess = false
 
     init() {
         let d = UserDefaults.standard
-        fullness = d.object(forKey: "fullness") as? Double ?? 80
-        happiness = d.object(forKey: "happiness") as? Double ?? 80
-        energy = d.object(forKey: "energy") as? Double ?? 80
         sleeping = d.bool(forKey: "sleeping")
         timerEnd = d.object(forKey: "timerEnd") as? Date
         timerMinutes = d.integer(forKey: "timerMinutes")
         studiedMinutes = d.integer(forKey: "studiedMinutes")
-        lastUpdate = d.object(forKey: "lastUpdate") as? Date ?? Date()
         ble.onConnect = { [weak self] in
             Task { @MainActor in self?.sync() }
         }
         tick()
     }
 
-    /// 시간 경과 반영. 1초마다 호출
+    /// 타이머 확인. 1초마다 호출
     func tick() {
-        let now = Date()
-        let hours = max(0, now.timeIntervalSince(lastUpdate)) / 3600
-        lastUpdate = now
-        fullness = clamp(fullness - hours * 8)
-        happiness = clamp(happiness - hours * (fullness < 30 ? 10 : 5))
-        energy = clamp(energy + hours * (sleeping ? 30 : -6))
-        if let end = timerEnd, now >= end { finishTimer() }
-        sendGauges()
-        save()
+        if let end = timerEnd, Date() >= end { finishTimer() }
     }
 
     // MARK: 돌봄
 
     func feed() {
-        guard !sleeping else { say("쿨쿨... 자는 중", mood: "s"); return }
-        guard fullness < 95 else { say("배불러!", mood: "n"); return }
-        fullness = clamp(fullness + 25)
-        say("냠냠 맛있어!", mood: "h")
-        sendGauges()
-        save()
+        sleeping ? say("쿨쿨... 자는 중", mood: "s") : say("냠냠 맛있어!", mood: "h")
     }
 
     func play() {
-        guard !sleeping else { say("쿨쿨... 자는 중", mood: "s"); return }
-        guard energy >= 15 else { say("피곤해...", mood: "s"); return }
-        happiness = clamp(happiness + 20)
-        energy = clamp(energy - 12)
-        fullness = clamp(fullness - 5)
-        say("신난다!", mood: "h")
-        sendGauges()
-        save()
+        sleeping ? say("쿨쿨... 자는 중", mood: "s") : say("신난다!", mood: "h")
     }
 
     func toggleSleep() {
@@ -85,11 +55,7 @@ final class PetModel: ObservableObject {
         save()
     }
 
-    var restingMood: String {
-        if sleeping { return "s" }
-        if fullness < 30 || happiness < 30 || energy < 20 { return "n" }
-        return happiness > 70 ? "h" : "n"
-    }
+    var restingMood: String { sleeping ? "s" : "n" }
 
     // MARK: 말하기
 
@@ -123,11 +89,10 @@ final class PetModel: ObservableObject {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { bubble = "설정에서 API 키를 넣어줘"; return }
         busy = true
-        let state = "(포만감 \(Int(fullness)), 기분 \(Int(happiness)), 체력 \(Int(energy))) "
         Task {
             defer { busy = false }
             do {
-                let messages = history + [["role": "user", "content": state + text]]
+                let messages = history + [["role": "user", "content": text]]
                 let reply = Reply(raw: try await Claude.ask(messages, key: key))
                 history = Array((messages + [["role": "assistant",
                     "content": "\(reply.mood)|\(reply.korean)"]]).suffix(10))
@@ -175,7 +140,7 @@ final class PetModel: ObservableObject {
         timerEnd = nil
         UIApplication.shared.isIdleTimerDisabled = false
         studiedMinutes += timerMinutes
-        happiness = clamp(happiness + 15)
+        save()
         ble.send("!T0")
         say("수고했어! 최고야", mood: "h")
     }
@@ -183,8 +148,6 @@ final class PetModel: ObservableObject {
     // MARK: 내부
 
     private func sync() {
-        lastGauge = ""
-        sendGauges()
         ble.send(restingMood)
         mood = restingMood
         let left = timerEnd.map { Int($0.timeIntervalSinceNow) } ?? 0
@@ -192,23 +155,10 @@ final class PetModel: ObservableObject {
         if !inChess { ble.send("!X") }
     }
 
-    private func sendGauges() {
-        let g = "!G" + [fullness, happiness, energy].map { String(min(9, Int($0) / 10)) }.joined()
-        guard ble.connected, g != lastGauge else { return }
-        lastGauge = g
-        ble.send(g)
-    }
-
-    private func clamp(_ v: Double) -> Double { min(100, max(0, v)) }
-
     private func save() {
-        store.set(fullness, forKey: "fullness")
-        store.set(happiness, forKey: "happiness")
-        store.set(energy, forKey: "energy")
         store.set(sleeping, forKey: "sleeping")
         store.set(timerEnd, forKey: "timerEnd")
         store.set(timerMinutes, forKey: "timerMinutes")
         store.set(studiedMinutes, forKey: "studiedMinutes")
-        store.set(lastUpdate, forKey: "lastUpdate")
     }
 }

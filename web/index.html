@@ -10,15 +10,12 @@ section{border:1px solid #8884;border-radius:12px;padding:12px;margin:10px 0}
 button,input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8888}
 input[type=text],input[type=password]{width:100%;box-sizing:border-box;margin-bottom:6px}
 #face{font:48px monospace;text-align:center}#bubble{text-align:center;min-height:1.5em}
-meter{width:70%;float:right}#clock{font:40px monospace;text-align:center}
+#clock{font:40px monospace;text-align:center}
 </style>
 <h1>MyPet</h1>
 <section><div id="face"></div><div id="bubble">안녕!</div></section>
 <section><button id="connect">블루투스 연결</button> <span id="status">연결 안 됨</span></section>
 <section>
-<div>포만감<meter id="m0" max="100"></meter></div>
-<div>기분<meter id="m1" max="100"></meter></div>
-<div>체력<meter id="m2" max="100"></meter></div>
 <p><button id="feed">밥</button> <button id="play">놀기</button> <button id="sleep">재우기/깨우기</button></p>
 </section>
 <section>
@@ -40,10 +37,9 @@ meter{width:70%;float:right}#clock{font:40px monospace;text-align:center}
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const pet = load('pet', {full:80, happy:80, energy:80, sleeping:false, last:Date.now(), end:0, mins:0, total:0});
-const clamp = v => Math.min(100, Math.max(0, v));
+const pet = load('pet', {sleeping:false, end:0, mins:0, total:0});
 const FACES = {h:'^ ᴗ ^', n:'● _ ●', s:'- _ - Zz'};
-let ch = null, queue = [], waiting = null, rx = '', lastGauge = '', history = [], pageToken = 0;
+let ch = null, queue = [], waiting = null, rx = '', history = [], pageToken = 0;
 
 // ---- BLE: 한 줄 보내고 OK를 받은 뒤 다음 줄 ----
 function send(line) { if (ch) { queue.push(line); pump(); } }
@@ -90,7 +86,6 @@ $('connect').onclick = async () => {
     c.addEventListener('characteristicvaluechanged', onData);
     ch = c;
     $('status').textContent = '연결됨: ' + (device.name || '?');
-    lastGauge = '';
     send('!X'); send(resting()); setFace(resting());
     // 진행 중인 타이머가 있을 때만 보냄 (펫 단독 타이머를 끄지 않도록)
     if (pet.end > Date.now()) send('!T' + Math.round((pet.end - Date.now()) / 1000));
@@ -133,11 +128,7 @@ function commands(text) {
 
 // ---- 펫 ----
 function setFace(m) { $('face').textContent = FACES[m]; }
-function resting() {
-  if (pet.sleeping) return 's';
-  if (pet.full < 30 || pet.happy < 30 || pet.energy < 20) return 'n';
-  return pet.happy > 70 ? 'h' : 'n';
-}
+function resting() { return pet.sleeping ? 's' : 'n'; }
 async function say(text, mood) {
   $('bubble').textContent = text;
   setFace(mood); send(mood);
@@ -155,35 +146,19 @@ async function say(text, mood) {
   }
 }
 function tick() {
-  const now = Date.now(), h = Math.max(0, now - pet.last) / 3600000;
-  pet.last = now;
-  pet.full = clamp(pet.full - h * 8);
-  pet.happy = clamp(pet.happy - h * (pet.full < 30 ? 10 : 5));
-  pet.energy = clamp(pet.energy + h * (pet.sleeping ? 30 : -6));
+  const now = Date.now();
   if (pet.end && now >= pet.end) {
-    pet.end = 0; pet.total += pet.mins; pet.happy = clamp(pet.happy + 15);
+    pet.end = 0; pet.total += pet.mins;
     send('!T0'); say('수고했어! 최고야', 'h');
   }
-  [pet.full, pet.happy, pet.energy].forEach((v, i) => $('m' + i).value = v);
-  const g = '!G' + [pet.full, pet.happy, pet.energy].map(v => Math.min(9, Math.floor(v / 10))).join('');
-  if (ch && g !== lastGauge) { lastGauge = g; send(g); }
   const left = Math.max(0, Math.ceil((pet.end - now) / 1000));
   $('clock').textContent = pet.end ? String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : '';
   $('total').textContent = '누적 ' + pet.total + '분';
   save('pet', pet);
 }
-$('feed').onclick = () => {
-  if (pet.sleeping) return say('쿨쿨... 자는 중', 's');
-  if (pet.full >= 95) return say('배불러!', 'n');
-  pet.full = clamp(pet.full + 25); say('냠냠 맛있어!', 'h'); tick();
-};
-$('play').onclick = () => {
-  if (pet.sleeping) return say('쿨쿨... 자는 중', 's');
-  if (pet.energy < 15) return say('피곤해...', 's');
-  pet.happy = clamp(pet.happy + 20); pet.energy = clamp(pet.energy - 12); pet.full = clamp(pet.full - 5);
-  say('신난다!', 'h'); tick();
-};
-$('sleep').onclick = () => { tick(); pet.sleeping = !pet.sleeping; say(pet.sleeping ? '잘 자...' : '잘 잤다!', pet.sleeping ? 's' : 'h'); save('pet', pet); };
+$('feed').onclick = () => pet.sleeping ? say('쿨쿨... 자는 중', 's') : say('냠냠 맛있어!', 'h');
+$('play').onclick = () => pet.sleeping ? say('쿨쿨... 자는 중', 's') : say('신난다!', 'h');
+$('sleep').onclick = () => { pet.sleeping = !pet.sleeping; say(pet.sleeping ? '잘 자...' : '잘 잤다!', pet.sleeping ? 's' : 'h'); save('pet', pet); };
 $('start').onclick = () => {
   const m = Math.min(90, Math.max(5, Math.round(+$('minutes').value || 25)));
   pet.mins = m; pet.end = Date.now() + m * 60000;

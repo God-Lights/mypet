@@ -49,9 +49,6 @@ struct PetView: View {
                     .padding()
                 }
                 Section("돌봄") {
-                    ProgressView("포만감", value: pet.fullness, total: 100)
-                    ProgressView("기분", value: pet.happiness, total: 100)
-                    ProgressView("체력", value: pet.energy, total: 100)
                     HStack {
                         Button("밥", action: pet.feed)
                         Spacer()
